@@ -7,6 +7,7 @@ last=-1           # last modem counter seen (sent+received bytes)
 saved_at=0
 dirty=0
 missing=0
+last_resume=$(dmesg | grep CONTROLLER_RESUME_EVENT | tail -n1)
 used=$(usage_used)
 period=$(sed -n 2p "$STATE/usage" 2>/dev/null)
 
@@ -51,6 +52,15 @@ while :; do
     printf '%s\n%s\n' "$used" "$period" > "$RUN/usage.live"
 
     apply_data
+
+    # After the USB connection wakes from sleep, some computers (seen on a Mac)
+    # leave the dongle's network adapter marked inactive until the link is
+    # re-announced. Drop and restore the link once after each wake-up.
+    resume=$(dmesg | grep CONTROLLER_RESUME_EVENT | tail -n1)
+    if [ -n "$resume" ] && [ "$resume" != "$last_resume" ]; then
+        [ -n "$last_resume" ] && { sleep 3; ip link set ecm0 down; sleep 2; ip link set ecm0 up; }
+        last_resume=$resume
+    fi
 
     # Keep the address server alive: without it the page can't be reached.
     if pidof dnsmasq >/dev/null; then save_dnsmasq_cmd
