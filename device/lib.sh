@@ -112,16 +112,20 @@ apply_data() {
 # "On" undoes that; the full stock pattern returns at the next restart.
 G=/sys/class/gpio
 led_apply() {
-    if [ "$(conf led on)" = off ]; then
+    want=$(conf led on)
+    if [ "$want" = off ]; then
+        # Re-assert every loop: quectel_daemon re-creates its pins after restarts.
         [ -e /tmp/factory_led_test ] || touch /tmp/factory_led_test
         [ "$(cat $G/gpio1015/value 2>/dev/null)" = 1 ] || echo 1 > $G/gpio1015/value 2>/dev/null
         [ -d $G/gpio1018 ] && echo 1018 > $G/unexport 2>/dev/null
-    else
-        [ -e /tmp/factory_led_test ] && rm -f /tmp/factory_led_test
+    elif [ "$(cat "$RUN/led" 2>/dev/null)" = off ]; then
+        # Only when switching back on, so other users of the light are left alone.
+        rm -f /tmp/factory_led_test
         if [ ! -d $G/gpio1018 ]; then
             echo 1018 > $G/export 2>/dev/null; echo out > $G/gpio1018/direction 2>/dev/null; echo 1 > $G/gpio1018/value 2>/dev/null
         fi
     fi
+    echo "$want" > "$RUN/led"
     return 0
 }
 
