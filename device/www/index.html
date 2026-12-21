@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Network card</title>
+<style>
+@font-face { font-family: "NC Serif"; src: url(fonts/serif-latin.woff2) format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "NC Sans"; src: url(fonts/sans-latin.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  --bg: #FAF9F5; --surface: #FFFFFF; --sunk: #F0EEE6; --ink: #141413; --body: #3D3D3A; --muted: #73726C;
+  --line: #E8E6DC; --line-strong: #DEDCD1; --accent: #B4552F; --accent-press: #9A4626; --on-accent: #FFFFFF;
+  --good: #5C6E45; --warn: #B4552F; --bad: #A3486A; --banner: #E3DACC;
+  --serif: "NC Serif", Georgia, serif;
+  --sans: "NC Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1A1918; --surface: #262624; --sunk: #1F1E1D; --ink: #FAF9F5; --body: #D1CFC5; --muted: #9C9A92;
+    --line: #30302E; --line-strong: #3D3D3A; --accent: #D97757; --accent-press: #E8916F; --on-accent: #141413;
+    --good: #A3B88A; --warn: #E39A7C; --bad: #E08AA6; --banner: #3D3528;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--body); font: 17px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input, select { font: inherit; color: var(--ink); }
+h1, h2, h3 { color: var(--ink); margin: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.wrap { max-width: 680px; margin: 0 auto; padding: 0 0 96px; }
+header.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: calc(env(safe-area-inset-top) + 24px) 20px 0; }
+header.top h1 { font: 500 34px/1.1 var(--serif); letter-spacing: -0.01em; }
+nav.tabs { display: flex; gap: 22px; padding: 14px 20px 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 10; }
+nav.tabs button { padding: 10px 0 12px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+nav.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+
+.verdict { margin: 26px 20px 0; }
+.verdict h2 { font: 500 28px/1.2 var(--serif); letter-spacing: -0.005em; }
+.verdict.good h2 { color: var(--ink); }
+.verdict.warn h2 { color: var(--warn); }
+.verdict.bad h2 { color: var(--bad); }
+.verdict p { margin: 8px 0 0; max-width: 34em; }
+.verdict .btn { margin-top: 14px; }
+
+.group-title { font: 500 20px/1.2 var(--serif); color: var(--ink); margin: 34px 20px 10px; }
+.note { font-size: 14.5px; color: var(--muted); margin: 10px 20px 0; max-width: 36em; }
+.rows { margin: 0 20px; border-top: 1px solid var(--line); }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
+.kv > span:first-child { color: var(--body); flex: none; }
+.kv > span:last-child { color: var(--ink); text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.kv > span.good { color: var(--good); font-weight: 600; } .kv > span.warn { color: var(--warn); font-weight: 600; }
+.kv > span.bad { color: var(--bad); font-weight: 600; } .kv > span.muted { color: var(--muted); }
+.kv .sub { display: block; font-size: 13.5px; color: var(--muted); font-weight: 400; }
+.bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; margin-right: 8px; vertical-align: -1px; }
+.bars i { width: 4px; border-radius: 1px; background: var(--line-strong); }
+.bars i.on { background: var(--ink); }
+
+.meter { margin: 6px 20px 0; }
+.meter .line { height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
+.meter .line i { display: block; height: 100%; background: var(--ink); border-radius: 3px; }
+.meter .line i.over { background: var(--bad); }
+.meter .cap { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; color: var(--muted); margin-top: 8px; }
+.meter .big { font: 500 30px/1.15 var(--serif); color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
+.meter .big small { font: 400 17px var(--sans); color: var(--muted); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 10px;
+       font-weight: 600; font-size: 16px; background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); }
+.btn:active { background: var(--sunk); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.btn.primary:active { background: var(--accent-press); }
+.btn.danger { color: var(--bad); }
+.btn[disabled] { opacity: .45; pointer-events: none; }
+.field { width: 100%; min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); outline: none; font-size: 17px; }
+.field:focus { border-color: var(--accent); }
+select.field { appearance: none; -webkit-appearance: none; padding-right: 36px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
+label.lab { display: block; font-size: 14.5px; font-weight: 600; color: var(--body); margin: 0 0 6px; }
+.form { margin: 0 20px; display: grid; gap: 14px; }
+.form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); color: var(--ink); }
+.toggle-row small { display: block; color: var(--muted); font-size: 14px; }
+.switch { position: relative; width: 51px; height: 31px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch span { position: absolute; inset: 0; border-radius: 16px; background: var(--line-strong); transition: background .2s; }
+.switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+                      box-shadow: 0 1px 3px rgba(20,20,19,.3); transition: transform .2s; }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(20px); }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.profiles { margin: 18px 20px 0; border-top: 1px solid var(--line); }
+.profile { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.profile:active { background: var(--sunk); }
+.profile .mark { flex: none; width: 42px; height: 42px; border-radius: 10px; background: var(--sunk); display: flex; align-items: center; justify-content: center;
+                 font: 500 18px var(--serif); color: var(--ink); }
+.profile.on .mark { background: var(--ink); color: var(--bg); }
+.profile .main { flex: 1; min-width: 0; }
+.profile .name { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.profile .who { font-size: 14.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.profile .state { flex: none; font-size: 14.5px; font-weight: 600; color: var(--good); }
+.radio { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.radio input { margin-top: 5px; accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
+.radio b { color: var(--ink); font-weight: 600; } .radio small { display: block; color: var(--muted); font-size: 14.5px; }
+
+.scrim { position: fixed; inset: 0; z-index: 50; background: rgba(20,20,19,.4); display: flex; align-items: flex-end; justify-content: center; }
+@media (min-width: 700px) { .scrim { align-items: center; } }
+.sheet { width: 100%; max-width: 520px; max-height: 92vh; overflow: auto; background: var(--bg); border-radius: 18px 18px 0 0;
+         padding: 22px 20px calc(env(safe-area-inset-bottom) + 20px); }
+@media (min-width: 700px) { .sheet { border-radius: 18px; } }
+.sheet h3 { font: 500 24px/1.2 var(--serif); margin-bottom: 6px; }
+.sheet p { margin: 6px 0 14px; }
+.sheet .rows, .sheet .form { margin: 0; }
+.sheet .btn-row { margin-top: 18px; }
+.sheet .stack { display: grid; gap: 10px; margin-top: 18px; }
+.busy { display: flex; gap: 12px; align-items: center; color: var(--body); margin-top: 16px; }
+.spin { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.err { color: var(--bad); margin-top: 12px; overflow-wrap: anywhere; }
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); background: var(--ink); color: var(--bg);
+         padding: 11px 18px; border-radius: 12px; font-size: 15.5px; z-index: 60; max-width: calc(100% - 40px); }
+.mono { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.empty { padding: 40px 20px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><h1>Network card</h1></header>
+  <nav class="tabs" role="tablist">
+    <button data-tab="status" class="on">Status</button>
+    <button data-tab="esims">eSIMs</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+  <main id="view"></main>
+</div>
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "checked" || k === "value" || k === "disabled" || k === "selected") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
+  return el;
+}
+
+async function api(params, post) {
+  const body = new URLSearchParams(params);
+  const r = post ? await fetch("cgi-bin/api", { method: "POST", body })
+                 : await fetch("cgi-bin/api?" + body, { cache: "no-store" });
+  if (!r.ok) throw new Error("The dongle answered " + r.status);
+  const j = await r.json();
+  if (j.lpac && j.lpac.payload) {
+    const p = j.lpac.payload;
+    if (p.code !== 0) throw new Error(lpacError(p));
+    return p.data;
+  }
+  if (!j.ok) throw new Error(j.error || "Something went wrong");
+  return j;
+}
+function lpacError(p) {
+  const d = typeof p.data === "string" && p.data ? p.data : "";
+  const msg = { es10b_load_bound_profile_package: "The carrier's server refused the profile",
+    es9p_initiate_authentication: "Couldn't reach the carrier's server. Downloading needs a working data connection.",
+    es10c_enable_profile: "The eSIM chip refused to switch profiles", es10c_delete_profile: "Turn this profile off before deleting it",
+    euicc_init: "Couldn't talk to the eSIM chip" }[p.message];
+  return (msg || p.message || "eSIM error") + (d ? " (" + d + ")" : "");
+}
+
+function toast(text) {
+  const t = h("div", { class: "toast", role: "status" }, text);
+  document.body.append(t); setTimeout(() => t.remove(), 3200);
+}
+function sheet(build) {
+  const scrim = h("div", { class: "scrim", onclick: e => { if (e.target === scrim) close(); } });
+  const box = h("div", { class: "sheet", role: "dialog", "aria-modal": "true" });
+  const close = () => scrim.remove();
+  scrim.append(box); document.body.append(scrim);
+  build(box, close);
+  const f = box.querySelector("input, button"); if (f) f.focus();
+  return close;
+}
+function confirmSheet(title, text, label, danger) {
+  return new Promise(res => sheet((box, close) => {
+    box.append(h("h3", {}, title), h("p", {}, text), h("div", { class: "btn-row" },
+      h("button", { class: "btn " + (danger ? "danger" : "primary"), onclick: () => { close(); res(true); } }, label),
+      h("button", { class: "btn", onclick: () => { close(); res(false); } }, "Cancel")));
+  }));
+}
+async function withBusy(box, text, fn) {
+  const busy = h("div", { class: "busy" }, h("div", { class: "spin" }), text);
+  box.querySelectorAll("button").forEach(b => b.disabled = true);
+  box.querySelector(".err")?.remove();
+  box.append(busy);
+  try { return await fn(); }
+  catch (e) { busy.remove(); box.querySelectorAll("button").forEach(b => b.disabled = false); box.append(h("p", { class: "err" }, e.message)); throw e; }
+}
+
+const fmtBytes = n => {
+  if (!n) return "0 MB";
+  if (n < 1e9) return (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + " MB";
+  return (n / 1e9).toFixed(n < 1e10 ? 2 : 1) + " GB";
+};
+const ord = d => d + (d % 10 === 1 && d !== 11 ? "st" : d % 10 === 2 && d !== 12 ? "nd" : d % 10 === 3 && d !== 13 ? "rd" : "th");
+function signal(rsrp) {
+  const v = Number(rsrp);
+  if (!rsrp || isNaN(v)) return { n: 0, word: "No signal" };
+  const n = v >= -85 ? 4 : v >= -95 ? 3 : v >= -105 ? 2 : v >= -115 ? 1 : 0;
+  return { n, word: ["Very weak", "Weak", "Fair", "Good", "Excellent"][n] };
+}
+const bars = n => h("span", { class: "bars", "aria-hidden": "true" }, [6, 8, 11, 14].map((ht, i) => h("i", { class: i < n ? "on" : "", style: `height:${ht}px` })));
+const kv = (k, v, cls) => h("div", { class: "kv" }, h("span", {}, k), h("span", { class: cls || "" }, v));
+
+let S = null, P = null, chip = null, tab = "status", timer = null;
+
+function verdict(s) {
+  const reg = s.net.reg === "1" || s.net.reg === "5";
+  if (s.sim.state !== "READY") return { cls: "bad", t: "No SIM", p: "The dongle can't see its SIM. Unplug it and plug it back in." };
+  if (s.usage.limit > 0 && s.usage.used >= s.usage.limit && s.data.switch === "on")
+    return { cls: "bad", t: "Data limit reached", p: `You've used ${fmtBytes(s.usage.used)} of your ${fmtBytes(s.usage.limit)} limit. Data resumes on the ${ord(s.usage.reset_day)}, or raise the limit in Settings.` };
+  if (!reg) return { cls: "warn", t: "No service", p: s.net.state === "LIMSRV"
+      ? "A network can be seen, but it won't let this profile on. Usually the plan isn't active yet, or the profile needs roaming."
+      : "Searching for a network." };
+  if (s.data.switch !== "on") return { cls: "warn", t: "Mobile data is off", p: "The dongle is on the network, but it isn't passing any data to this device.", action: true };
+  if (s.data.state === "Connected") return { cls: "good", t: "Connected", p: `Sharing ${s.net.operator || "the network"} with ${s.data.clients === 1 ? "1 device" : s.data.clients + " devices"}.` };
+  return { cls: "warn", t: "Connecting", p: "On the network and setting up the data connection. If this doesn't change, check the APN in Settings." };
+}
+
+function periodStart(s) {
+  if (!s.usage.period) return "";
+  const [y, m] = s.usage.period.split("-").map(Number);
+  return new Date(y, m - 1, s.usage.reset_day).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function renderStatus(v) {
+  if (!S) { v.append(h("p", { class: "empty" }, "Asking the dongle…")); return; }
+  const s = S, vd = verdict(s), sig = signal(s.net.rsrp);
+  v.append(h("section", { class: "verdict " + vd.cls }, h("h2", {}, vd.t), h("p", {}, vd.p),
+    vd.action ? h("button", { class: "btn primary", onclick: () => setData(true) }, "Turn on mobile data") : null));
+
+  const lim = s.usage.limit, used = s.usage.used, pct = lim ? Math.min(100, used / lim * 100) : 0, since = periodStart(s);
+  v.append(h("h3", { class: "group-title" }, "Data used"),
+    h("div", { class: "meter" },
+      h("div", { class: "big" }, fmtBytes(used), lim ? h("small", {}, " of " + fmtBytes(lim)) : null),
+      lim ? h("div", { class: "line", style: "margin-top:10px" }, h("i", { class: used >= lim ? "over" : "", style: `width:${pct}%` })) : null,
+      h("div", { class: "cap" }, h("span", {}, since ? "Since " + since : "This period"),
+        h("span", {}, lim ? (used >= lim ? "Limit reached" : fmtBytes(lim - used) + " left") : "No limit set"))));
+
+  const prof = P && P.find(p => p.profileState === "enabled");
+  v.append(h("h3", { class: "group-title" }, "Cellular"), h("div", { class: "rows" },
+    kv("Profile", prof ? (prof.profileNickname || prof.serviceProviderName || prof.profileName) : (s.sim.iccid || "Unknown")),
+    kv("Network", s.net.operator || (s.net.state === "LIMSRV" ? "Not allowed on" : "None"), s.net.operator ? "" : "muted"),
+    kv("Signal", s.net.rsrp ? h("span", {}, bars(sig.n), sig.word, h("span", { class: "sub" }, `${s.net.rsrp} dBm`)) : "No signal", s.net.rsrp ? "" : "muted"),
+    kv("Technology", s.net.tech ? `${s.net.tech} band ${s.net.band}` : "Unknown", s.net.tech ? "" : "muted"),
+    kv("Roaming", s.roaming === "1" ? "Off" : "Allowed")));
+
+  v.append(h("h3", { class: "group-title" }, "Connection"), h("div", { class: "rows" },
+    kv("Mobile data", s.data.switch === "on" ? (s.data.blocked ? "Paused" : "On") : "Off", s.data.switch === "on" && !s.data.blocked ? "good" : "muted"),
+    kv("Data session", s.data.state || "Unknown", s.data.state === "Connected" ? "good" : "muted"),
+    s.data.ip && s.data.ip !== "0.0.0.0" ? kv("Public address", s.data.ip) : null,
+    kv("Devices plugged in", String(s.data.clients)),
+    kv("USB mode", { "1": "ECM", "3": "RNDIS", "2": "MBIM", "0": "QMI" }[s.usbnet] || "Unknown")));
+}
+
+function renderEsims(v) {
+  const active = P && P.find(p => p.profileState === "enabled");
+  v.append(h("section", { class: "verdict" },
+    h("h2", {}, active ? (active.profileNickname || active.serviceProviderName || active.profileName) : (P ? "No profile in use" : "Reading the eSIM…")),
+    h("p", {}, active ? "This profile is in use. Tap another one to switch." : P ? "Pick a profile below to start using it." : "This takes a few seconds."),
+    h("div", { class: "btn-row", style: "margin-top:14px" }, h("button", { class: "btn primary", onclick: addEsim }, "Add eSIM"))));
+  if (!P) return;
+  if (!P.length) { v.append(h("p", { class: "empty" }, "There are no profiles on this eSIM yet.")); return; }
+  v.append(h("div", { class: "profiles" }, P.map(p => {
+    const name = p.profileNickname || p.serviceProviderName || p.profileName || "Profile";
+    const who = p.profileNickname ? (p.serviceProviderName || p.profileName) : (p.profileName !== name ? p.profileName : "ICCID ending " + p.iccid.slice(-4));
+    return h("button", { class: "profile" + (p.profileState === "enabled" ? " on" : ""), onclick: () => profileSheet(p) },
+      h("span", { class: "mark", "aria-hidden": "true" }, name.trim()[0].toUpperCase()),
+      h("span", { class: "main" }, h("div", { class: "name" }, name), h("div", { class: "who" }, who)),
+      p.profileState === "enabled" ? h("span", { class: "state" }, "In use") : null);
+  })));
+  if (chip) v.append(h("p", { class: "note" }, `EID ${chip.eidValue}. ${Math.round((chip.EUICCInfo2?.extCardResource?.freeNonVolatileMemory || 0) / 1024)} KB free for new profiles.`));
+}
+
+function profileSheet(p) {
+  const name = p.profileNickname || p.serviceProviderName || p.profileName;
+  const on = p.profileState === "enabled";
+  sheet((box, close) => {
+    box.append(h("h3", {}, name), h("div", { class: "rows", style: "margin-top:12px" },
+      kv("Provider", p.serviceProviderName || "Unknown"), kv("Profile name", p.profileName || "None"), kv("ICCID", h("span", { class: "mono" }, p.iccid)),
+      kv("State", on ? "In use" : "Off", on ? "good" : "muted")));
+    const stack = h("div", { class: "stack" });
+    if (!on) stack.append(h("button", { class: "btn primary", onclick: async () => {
+      try {
+        await withBusy(box, "Switching profiles. The dongle reconnects to the network, which takes about half a minute.", () => api({ a: "enable", iccid: p.iccid }, true));
+      } catch { return; }
+      close(); toast("Switched to " + name); loadProfiles(); setTimeout(loadStatus, 4000);
+    } }, "Use this profile"));
+    stack.append(h("button", { class: "btn", onclick: () => { close(); renameSheet(p); } }, "Rename"));
+    if (on) stack.append(h("button", { class: "btn", onclick: async () => {
+      if (!await confirmSheet("Turn this profile off?", "The dongle will have no service until you pick another profile.", "Turn off")) return;
+      try { await api({ a: "disable", iccid: p.iccid }, true); toast(name + " is off"); loadProfiles(); } catch (e) { toast(e.message); }
+    } }, "Turn off"));
+    stack.append(h("button", { class: "btn danger", disabled: on, onclick: async () => {
+      close();
+      if (!await confirmSheet("Delete " + name + "?", "The profile is erased from the eSIM. Most carriers won't let you download the same one again, so you may need a new code from them.", "Delete", true)) return;
+      try { await api({ a: "delete", iccid: p.iccid }, true); toast(name + " deleted"); loadProfiles(); } catch (e) { toast(e.message); }
+    } }, on ? "Delete (turn it off first)" : "Delete"));
+    stack.append(h("button", { class: "btn", onclick: close }, "Close"));
+    box.append(stack);
+  });
+}
+
+function renameSheet(p) {
+  sheet((box, close) => {
+    const inp = h("input", { class: "field", value: p.profileNickname || "", maxlength: 32, placeholder: p.serviceProviderName || "Nickname" });
+    box.append(h("h3", {}, "Rename"), h("p", {}, "The nickname is saved on the eSIM itself."), inp,
+      h("div", { class: "btn-row" }, h("button", { class: "btn primary", onclick: async () => {
+        await withBusy(box, "Saving…", () => api({ a: "nickname", iccid: p.iccid, name: inp.value.trim() }, true)).then(() => { close(); loadProfiles(); }).catch(() => {});
+      } }, "Save"), h("button", { class: "btn", onclick: close }, "Cancel")));
+  });
+}
+
+// ---------- QR codes ----------
+// Live camera needs HTTPS, which this page can't have, so codes are read from a
+// photo or screenshot: the native BarcodeDetector when the browser has one,
+// otherwise the bundled jsQR (loaded on first use).
+let jsqrLoading = null;
+function loadJsQR() {
+  if (window.jsQR) return Promise.resolve();
+  return jsqrLoading ||= new Promise((res, rej) => {
+    const sc = document.createElement("script"); sc.src = "jsqr.js";
+    sc.onload = res; sc.onerror = () => { jsqrLoading = null; rej(new Error("Couldn't load the QR reader")); };
+    document.head.append(sc);
+  });
+}
+function loadImage(blob) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(blob), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("That file isn't a picture this browser can open")); };
+    img.src = url;
+  });
+}
+async function readQR(blob) {
+  const img = await loadImage(blob);
+  if ("BarcodeDetector" in window) {
+    try {
+      const found = await new BarcodeDetector({ formats: ["qr_code"] }).detect(img);
+      if (found.length) return found[0].rawValue;
+    } catch {}
+  }
+  await loadJsQR();
+  // Phone photos are big and QR codes are often small in them: try a few sizes.
+  for (const max of [1600, 1100, 700, 2400]) {
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * k), ht = Math.round(img.naturalHeight * k);
+    const c = document.createElement("canvas"); c.width = w; c.height = ht;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, ht);
+    const r = window.jsQR(g.getImageData(0, 0, w, ht).data, w, ht, { inversionAttempts: "attemptBoth" });
+    if (r && r.data) return r.data;
+  }
+  throw new Error("No QR code found. Try a closer, sharper photo with the whole code in view.");
+}
+function parseLPA(text) {
+  const t = text.trim();
+  if (!/^LPA:1\$/i.test(t)) return null;
+  const parts = t.split("$");
+  return { code: "LPA:1$" + parts.slice(1).join("$"), smdp: parts[1] || "", needsConfirm: parts[4] === "1" };
+}
+
+function addEsim() {
+  sheet((box, close) => {
+    const code = h("input", { class: "field", placeholder: "LPA:1$…", autocapitalize: "off", autocomplete: "off", spellcheck: "false" });
+    const conf = h("input", { class: "field", placeholder: "Only if your carrier gave you one", autocomplete: "off" });
+    const found = h("p", { class: "note", style: "margin:0", hidden: true });
+    const picker = h("input", { type: "file", accept: "image/*", hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ""; if (f) useImage(f); } });
+
+    async function useImage(blob) {
+      box.querySelector(".err")?.remove();
+      found.hidden = false; found.textContent = "Reading the QR code…";
+      try {
+        const text = await readQR(blob), lpa = parseLPA(text);
+        if (!lpa) throw new Error("That QR code isn't an eSIM activation code. It says: " + text.slice(0, 80));
+        code.value = lpa.code;
+        found.textContent = "Found a code for " + lpa.smdp + "." + (lpa.needsConfirm ? " This carrier also needs a confirmation code, which they send separately." : "");
+        if (lpa.needsConfirm) conf.focus();
+      } catch (e) { found.hidden = true; box.append(h("p", { class: "err" }, e.message)); }
+    }
+    // Paste or drop a screenshot anywhere on the sheet (handy on a computer).
+    const onPaste = e => {
+      const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
+      if (item) { e.preventDefault(); useImage(item.getAsFile()); }
+    };
+    document.addEventListener("paste", onPaste);
+    box.addEventListener("dragover", e => e.preventDefault());
+    box.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f && f.type.startsWith("image/")) { e.preventDefault(); useImage(f); } });
+    const done = () => { document.removeEventListener("paste", onPaste); close(); };
+    box.parentElement.addEventListener("click", e => { if (e.target === box.parentElement) document.removeEventListener("paste", onPaste); });
+
+    const touch = matchMedia("(pointer: coarse)").matches;
+    box.append(h("h3", {}, "Add eSIM"),
+      h("p", {}, touch ? "Take a photo of your carrier's QR code, or pick a screenshot of it." : "Choose a picture of your carrier's QR code, or paste or drop a screenshot here."),
+      h("div", { class: "btn-row", style: "margin-top:0" }, h("button", { class: "btn", onclick: () => picker.click() }, "Scan QR code")), picker,
+      h("div", { class: "form", style: "margin-top:18px" }, found,
+        h("div", {}, h("label", { class: "lab" }, "Activation code"), code),
+        h("div", {}, h("label", { class: "lab" }, "Confirmation code"), conf)),
+      h("p", { class: "note", style: "margin:12px 0 0" }, "Or type the code instead: it starts with LPA:1$. Downloading uses the data connection of the profile in use, so that one needs a working plan."),
+      h("div", { class: "btn-row" }, h("button", { class: "btn primary", onclick: async () => {
+        const c = code.value.trim();
+        if (!c) return code.focus();
+        await withBusy(box, "Downloading from the carrier. This can take a minute.", () => api({ a: "download", code: c, confirm: conf.value.trim() }, true))
+          .then(() => { done(); toast("eSIM added. Tap it to start using it."); loadProfiles(); api({ a: "notify" }, true).catch(() => {}); }).catch(() => {});
+      } }, "Download"), h("button", { class: "btn", onclick: done }, "Cancel")));
+  });
+}
+
+function toggle(label, sub, checked, onchange) {
+  const inp = h("input", { type: "checkbox", checked, onchange: e => onchange(e.target.checked, e.target) });
+  return h("label", { class: "toggle-row" }, h("span", {}, label, sub ? h("small", {}, sub) : null), h("span", { class: "switch" }, inp, h("span", {})));
+}
+
+async function setData(on, input) {
+  try { await api({ a: "data", on: on ? "on" : "off" }, true); toast(on ? "Mobile data is on" : "Mobile data is off"); }
+  catch (e) { toast(e.message); if (input) input.checked = !on; }
+  loadStatus();
+}
+
+function renderSettings(v) {
+  if (!S) { v.append(h("p", { class: "empty" }, "Asking the dongle…")); return; }
+  const s = S;
+  v.append(h("h3", { class: "group-title" }, "Data"), h("div", { class: "rows" },
+    toggle("Mobile data", "Off stops all traffic to this device. The page keeps working.", s.data.switch === "on", (on, el) => setData(on, el)),
+    toggle("Roaming", "Most travel eSIMs need this on.", s.roaming !== "1", async (on, el) => {
+      try { await api({ a: "roaming", on: on ? "on" : "off" }, true); toast(on ? "Roaming allowed" : "Roaming off"); } catch (e) { toast(e.message); el.checked = !on; }
+    })));
+
+  // Data limit
+  const limGB = s.usage.limit ? +(s.usage.limit / 1e9).toFixed(2) : "";
+  const amount = h("input", { class: "field", type: "number", min: "0", step: "0.1", inputmode: "decimal", value: String(limGB), placeholder: "No limit" });
+  const day = h("select", { class: "field" }, Array.from({ length: 28 }, (_, i) => h("option", { value: i + 1, selected: s.usage.reset_day === i + 1 }, ord(i + 1))));
+  v.append(h("h3", { class: "group-title" }, "Data limit"),
+    h("p", { class: "note", style: "margin-top:0;margin-bottom:14px" }, "When the limit is reached, the dongle stops passing data until the reset day. Leave the amount empty for no limit. The count comes from the modem and may differ a little from your carrier's."),
+    h("div", { class: "form" }, h("div", { class: "two" },
+        h("div", {}, h("label", { class: "lab" }, "Limit in GB"), amount),
+        h("div", {}, h("label", { class: "lab" }, "Resets on the"), day)),
+      h("div", { class: "btn-row" },
+        h("button", { class: "btn primary", onclick: async () => {
+          const gb = parseFloat(amount.value);
+          try { await api({ a: "limit", bytes: String(gb > 0 ? Math.round(gb * 1e9) : 0), reset_day: day.value }, true); toast(gb > 0 ? "Limit saved" : "No limit"); loadStatus(); } catch (e) { toast(e.message); }
+        } }, "Save limit"),
+        h("button", { class: "btn", onclick: async () => {
+          if (!await confirmSheet("Reset the count?", "Data used goes back to zero for this period.", "Reset")) return;
+          try { await api({ a: "usage_reset" }, true); toast("Count reset"); setTimeout(loadStatus, 6000); } catch (e) { toast(e.message); }
+        } }, "Reset count"))));
+
+  // APN
+  const apn = h("input", { class: "field", value: s.apn.name, autocapitalize: "off", spellcheck: "false", placeholder: "Leave empty to let the network choose" });
+  const user = h("input", { class: "field", value: s.apn.user, autocapitalize: "off", autocomplete: "off" });
+  const pass = h("input", { class: "field", type: "password", autocomplete: "new-password", placeholder: "Kept if empty" });
+  const type = h("select", { class: "field" }, [["3", "IPv4 and IPv6"], ["1", "IPv4"], ["2", "IPv6"]].map(([k, t]) => h("option", { value: k, selected: s.apn.type === k }, t)));
+  const auth = h("select", { class: "field" }, [["0", "None"], ["1", "PAP"], ["2", "CHAP"], ["3", "PAP or CHAP"]].map(([k, t]) => h("option", { value: k, selected: s.apn.auth === k }, t)));
+  v.append(h("h3", { class: "group-title" }, "APN"),
+    h("p", { class: "note", style: "margin-top:0;margin-bottom:14px" }, "Your carrier lists this in its setup instructions. Most profiles only need the name."),
+    h("div", { class: "form" }, h("div", {}, h("label", { class: "lab" }, "APN"), apn),
+      h("div", { class: "two" }, h("div", {}, h("label", { class: "lab" }, "Username"), user), h("div", {}, h("label", { class: "lab" }, "Password"), pass)),
+      h("div", { class: "two" }, h("div", {}, h("label", { class: "lab" }, "IP type"), type), h("div", {}, h("label", { class: "lab" }, "Sign-in"), auth)),
+      h("div", { class: "btn-row" }, h("button", { class: "btn primary", onclick: async () => {
+        try { await api({ a: "apn", name: apn.value.trim(), user: user.value, pass: pass.value, type: type.value, auth: auth.value }, true); toast("APN saved"); loadStatus(); } catch (e) { toast(e.message); }
+      } }, "Save APN"))));
+
+  // USB mode
+  const cur = s.usbnet === "3" ? "rndis" : "ecm";
+  const radios = [["ecm", "ECM", "Mac, Linux, Chromebooks, most routers and iPads."], ["rndis", "RNDIS", "Windows. Macs can't use this mode."]]
+    .map(([k, t, d]) => h("label", { class: "radio" }, h("input", { type: "radio", name: "usb", value: k, checked: cur === k }), h("span", {}, h("b", {}, t), h("small", {}, d))));
+  v.append(h("h3", { class: "group-title" }, "USB mode"),
+    h("p", { class: "note", style: "margin-top:0;margin-bottom:6px" }, "How the dongle appears to the device it's plugged into. Changing it restarts the dongle. This page only opens from devices that support the chosen mode."),
+    h("div", { class: "rows" }, radios),
+    h("div", { class: "btn-row", style: "margin:14px 20px 0" }, h("button", { class: "btn", onclick: async () => {
+      const m = $('input[name="usb"]:checked').value;
+      if (m === cur) return toast("Already in " + m.toUpperCase() + " mode");
+      if (!await confirmSheet("Switch to " + m.toUpperCase() + "?", m === "rndis" ? "The dongle restarts as a Windows network adapter. On a Mac it will stop working until it's switched back from a Windows or Linux computer." : "The dongle restarts as a standard USB network adapter.", "Switch and restart")) return;
+      try { await api({ a: "usbmode", mode: m }, true); toast("Restarting in " + m.toUpperCase() + " mode"); } catch (e) { toast(e.message); }
+    } }, "Switch mode")));
+
+  // Password
+  const pw = h("input", { class: "field", type: "password", autocomplete: "new-password", placeholder: s.password ? "New password" : "At least 6 characters" });
+  v.append(h("h3", { class: "group-title" }, "Page password"),
+    h("p", { class: "note", style: "margin-top:0;margin-bottom:14px" }, s.password ? "This page asks for a password. The username is admin." : "Anyone using a device plugged into the dongle can open this page. Set a password if the dongle goes into a shared router."),
+    h("div", { class: "form" }, pw, h("div", { class: "btn-row" },
+      h("button", { class: "btn primary", onclick: async () => {
+        if (pw.value.length < 6) return toast("Use at least 6 characters");
+        try { await api({ a: "password", password: pw.value }, true); toast("Password set. Sign in as admin."); setTimeout(() => location.reload(), 1200); } catch (e) { toast(e.message); }
+      } }, s.password ? "Change password" : "Set password"),
+      s.password ? h("button", { class: "btn", onclick: async () => {
+        if (!await confirmSheet("Remove the password?", "Anyone on a device plugged into the dongle will be able to change its settings.", "Remove", true)) return;
+        try { await api({ a: "password", password: "" }, true); toast("Password removed"); loadStatus(); } catch (e) { toast(e.message); }
+      } }, "Remove") : null)));
+
+  // About
+  v.append(h("h3", { class: "group-title" }, "Dongle"), h("div", { class: "rows" },
+    kv("Model", "DJI Cellular Dongle (Quectel)"), kv("Firmware", s.modem.fw), kv("IMEI", h("span", { class: "mono" }, s.modem.imei)),
+    chip ? kv("EID", h("span", { class: "mono" }, chip.eidValue)) : null, kv("Clock", s.time.startsWith("1980") ? "Not set yet" : s.time)),
+    h("div", { class: "btn-row", style: "margin:16px 20px 0" },
+      h("button", { class: "btn", onclick: async () => {
+        try { await api({ a: "notify" }, true); toast("Sent pending notices to carriers"); } catch (e) { toast(e.message); }
+      } }, "Send eSIM notices"),
+      h("button", { class: "btn danger", onclick: async () => {
+        if (!await confirmSheet("Restart the dongle?", "It drops off for about a minute and then reconnects.", "Restart")) return;
+        try { await api({ a: "reboot" }, true); toast("Restarting…"); } catch (e) { toast(e.message); }
+      } }, "Restart dongle")));
+}
+
+function render() {
+  const v = $("#view");
+  // Don't rebuild a form the user is typing into.
+  if (tab === "settings" && v.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
+  const y = scrollY;
+  v.replaceChildren();
+  ({ status: renderStatus, esims: renderEsims, settings: renderSettings })[tab](v);
+  scrollTo(0, y);
+}
+
+let statusBusy = false;
+async function loadStatus() {
+  if (statusBusy) return; statusBusy = true;
+  try { S = await api({ a: "status" }); } catch (e) { if (!S) $("#view").replaceChildren(h("p", { class: "empty" }, "Can't reach the dongle: " + e.message)); }
+  statusBusy = false;
+  if (tab !== "settings" || !$("#view").childElementCount) render();
+}
+async function loadProfiles() {
+  try { P = await api({ a: "profiles" }); } catch (e) { toast(e.message); }
+  if (tab !== "settings") render();
+}
+async function loadChip() { try { chip = await api({ a: "chip" }); render(); } catch {} }
+
+document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll("nav.tabs button").forEach(x => x.classList.toggle("on", x === b));
+  scrollTo(0, 0); render();
+  if (tab === "esims") loadProfiles();
+}));
+
+(async () => {
+  render();
+  await loadStatus();
+  await loadProfiles();
+  loadChip();
+  timer = setInterval(() => { if (!document.hidden && tab === "status") loadStatus(); }, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) loadStatus(); });
+})();
+</script>
+</body>
+</html>

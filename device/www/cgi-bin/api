@@ -1,0 +1,152 @@
+#!/bin/sh
+# JSON API for the management page. GET ?a=status|profiles|chip, POST a=<action>&...
+. /data/netcard/lib.sh
+
+reply() { printf 'Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n%s\n' "$1"; exit 0; }
+fail() { reply "{\"ok\":false,\"error\":$(js "$1")}"; }
+js() { printf '"%s"' "$(printf '%s' "$1" | tr -d '[:cntrl:]' | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+
+# Form fields (GET query or POST body), URL-decoded.
+if [ "$REQUEST_METHOD" = POST ]; then FORM=$(head -c "${CONTENT_LENGTH:-0}"); else FORM=$QUERY_STRING; fi
+param() {
+    v=$(printf '%s' "$FORM" | tr '&' '\n' | sed -n "s/^$1=//p" | head -n1 | tr '+' ' ')
+    httpd -d "$v"
+}
+A=$(param a)
+
+lpac_reply() {
+    # lpac prints progress lines, then one final line; pass the final one through.
+    out=$(lpac "$@" | tail -n1)
+    case "$out" in
+        *'"code":0'*) reply "{\"ok\":true,\"lpac\":$out}" ;;
+        '') fail "$(tail -c 300 "$RUN/lpac.err" | grep -v WARNING | tail -n2)" ;;
+        *) reply "{\"ok\":false,\"lpac\":$out}" ;;
+    esac
+}
+
+need_iccid() { ICCID=$(param iccid); printf '%s' "$ICCID" | grep -Eq '^[0-9]{18,20}F?$' || fail "Bad ICCID"; }
+
+status() {
+    raw=$(at -t 3 'AT+COPS=3,0' 'AT+CPIN?' 'AT+QCCID' 'AT+COPS?' 'AT+CEREG?' 'AT+QNWINFO' 'AT+QENG="servingcell"' 'AT+CSQ' 'AT+QCFG="roamservice"' 'AT+QICSGP=1' 'AT+QCFG="usbnet"' 'AT+CGMR' 'AT+CGSN')
+    pick() { printf '%s\n' "$raw" | sed -n "s/^$1//p" | head -n1; }
+    sim=$(pick '+CPIN: ')
+    iccid=$(pick '+QCCID: ')
+    ops=$(pick '+COPS: ' | sed -n 's/^[^"]*"\([^"]*\)".*/\1/p')
+    reg=$(pick '+CEREG: ' | cut -d, -f2)
+    nw=$(pick '+QNWINFO: ' | tr -d '"')
+    sc=$(pick '+QENG: ' | tr -d '"')
+    roam=$(printf '%s\n' "$raw" | sed -n 's/^+QCFG: "roamservice",\([0-9]*\).*/\1/p')
+    usbnet=$(printf '%s\n' "$raw" | sed -n 's/^+QCFG: "usbnet",\([0-9]*\).*/\1/p')
+    apnl=$(pick '+QICSGP: ')
+    apn_type=$(echo "$apnl" | cut -d, -f1)
+    apn=$(echo "$apnl" | cut -d'"' -f2); apn_user=$(echo "$apnl" | cut -d'"' -f4)
+    apn_auth=$(echo "$apnl" | awk -F, '{print $NF}')
+    fw=$(printf '%s\n' "$raw" | grep -m1 '^QDC\|^EG\|^EC' ); imei=$(printf '%s\n' "$raw" | grep -m1 -E '^[0-9]{15}$')
+    # servingcell: "servingcell",state,"LTE",duplex,mcc,mnc,cellid,pcid,earfcn,band,ul_bw,dl_bw,tac,rsrp,rsrq,rssi,sinr,...
+    state=$(echo "$sc" | cut -d, -f2); tech=$(echo "$sc" | cut -d, -f3)
+    band=$(echo "$sc" | cut -d, -f10); rsrp=$(echo "$sc" | cut -d, -f14); rsrq=$(echo "$sc" | cut -d, -f15); sinr=$(echo "$sc" | cut -d, -f17)
+    csq=$(pick '+CSQ: ' | cut -d, -f1)
+    info=$(ql_manager_cli data_call info 1 v4 2>/dev/null)
+    dstate=$(echo "$info" | sed -n 's/^Data call state: *//p'); ip=$(echo "$info" | sed -n 's/^IP address: *//p')
+    dns=$(echo "$info" | sed -n 's/^Primary DNS address: *//p')
+    live=$RUN/usage.live; [ -s "$live" ] || live=$STATE/usage
+    used=$(sed -n 1p "$live" 2>/dev/null); period=$(sed -n 2p "$live" 2>/dev/null)
+    clients=$(cat /var/lib/misc/dnsmasq.leases 2>/dev/null | grep -c .)
+    [ -e "$RUN/blocked" ] && blocked=true || blocked=false
+    [ -s "$CONF/httpd.conf" ] && grep -q '^/:' "$CONF/httpd.conf" && pw=true || pw=false
+    reply "{\"ok\":true,
+\"modem\":{\"fw\":$(js "$fw"),\"imei\":$(js "$imei")},
+\"sim\":{\"state\":$(js "$sim"),\"iccid\":$(js "$iccid")},
+\"net\":{\"operator\":$(js "$ops"),\"reg\":$(js "$reg"),\"info\":$(js "$nw"),\"state\":$(js "$state"),\"tech\":$(js "$tech"),\"band\":$(js "$band"),\"rsrp\":$(js "$rsrp"),\"rsrq\":$(js "$rsrq"),\"sinr\":$(js "$sinr"),\"csq\":$(js "$csq")},
+\"data\":{\"switch\":$(js "$(conf data off)"),\"blocked\":$blocked,\"state\":$(js "$dstate"),\"ip\":$(js "$ip"),\"dns\":$(js "$dns"),\"clients\":${clients:-0}},
+\"usage\":{\"used\":${used:-0},\"period\":$(js "$period"),\"limit\":$(conf limit 0),\"reset_day\":$(conf reset_day 1)},
+\"apn\":{\"type\":$(js "$apn_type"),\"name\":$(js "$apn"),\"user\":$(js "$apn_user"),\"auth\":$(js "$apn_auth")},
+\"roaming\":$(js "$roam"),\"usbnet\":$(js "$usbnet"),\"password\":$pw,\"time\":$(js "$(date '+%Y-%m-%d %H:%M')")}"
+}
+
+case "$A" in
+status) status ;;
+profiles) lpac_reply profile list ;;
+chip) lpac_reply chip info ;;
+esac
+
+[ "$REQUEST_METHOD" = POST ] || fail "Use POST for changes"
+
+case "$A" in
+enable)
+    need_iccid
+    out=$(lpac profile enable "$ICCID" | tail -n1)
+    case "$out" in *'"code":0'*) ;; *) reply "{\"ok\":false,\"lpac\":${out:-null}}" ;; esac
+    # Make the modem re-read the SIM so it registers with the new profile.
+    at -t 15 'AT+CFUN=0' >/dev/null; sleep 2; at -t 15 'AT+CFUN=1' >/dev/null
+    reply "{\"ok\":true,\"lpac\":$out}" ;;
+disable)
+    need_iccid
+    out=$(lpac profile disable "$ICCID" | tail -n1)
+    at -t 15 'AT+CFUN=0' >/dev/null; sleep 2; at -t 15 'AT+CFUN=1' >/dev/null
+    case "$out" in *'"code":0'*) reply "{\"ok\":true,\"lpac\":$out}" ;; *) reply "{\"ok\":false,\"lpac\":${out:-null}}" ;; esac ;;
+nickname)
+    need_iccid; N=$(param name)
+    printf '%s' "$N" | grep -Eq '^[^"\\`$]{0,32}$' || fail "Use up to 32 characters, without quotes"
+    lpac_reply profile nickname "$ICCID" "$N" ;;
+delete)
+    need_iccid; lpac_reply profile delete "$ICCID" ;;
+download)
+    C=$(param code); S=$(param smdp); M=$(param matching); K=$(param confirm)
+    set --
+    if [ -n "$C" ]; then
+        printf '%s' "$C" | grep -Eq '^LPA:1\$[A-Za-z0-9.:-]+\$[A-Za-z0-9._-]*(\$.*)?$' || fail "That doesn't look like an activation code (it starts with LPA:1\$)"
+        set -- -a "$C"
+    else
+        printf '%s' "$S" | grep -Eq '^[A-Za-z0-9.:-]+$' || fail "Enter the SM-DP+ address"
+        printf '%s' "$M" | grep -Eq '^[A-Za-z0-9._-]*$' || fail "Bad matching ID"
+        set -- -s "$S"; [ -n "$M" ] && set -- "$@" -m "$M"
+    fi
+    if [ -n "$K" ]; then printf '%s' "$K" | grep -Eq '^[A-Za-z0-9]{1,32}$' || fail "Bad confirmation code"; set -- "$@" -c "$K"; fi
+    lpac_reply profile download "$@" ;;
+notify)
+    lpac_reply notification process -a -r ;;
+data)
+    V=$(param on); [ "$V" = on ] || V=off
+    setconf data "$V"; apply_data; reply '{"ok":true}' ;;
+roaming)
+    V=$(param on); if [ "$V" = on ]; then at 'AT+QCFG="roamservice",2,1' >/dev/null; else at 'AT+QCFG="roamservice",1,1' >/dev/null; fi
+    reply '{"ok":true}' ;;
+apn)
+    N=$(param name); U=$(param user); P=$(param pass); T=$(param type); AU=$(param auth)
+    printf '%s' "$N" | grep -Eq '^[A-Za-z0-9._-]{0,62}$' || fail "APN can use letters, numbers, dots, dashes and underscores"
+    printf '%s%s' "$U" "$P" | grep -Eq '^[^"\\]{0,64}$' || fail "Username and password can't contain quotes"
+    # An empty password field means "keep the current one".
+    [ -z "$P" ] && P=$(at 'AT+QICSGP=1' | sed -n 's/^+QICSGP: //p' | cut -d'"' -f6)
+    case "$T" in 1|2|3) ;; *) T=3 ;; esac
+    case "$AU" in 0|1|2|3) ;; *) AU=0 ;; esac
+    at "AT+QICSGP=1,$T,\"$N\",\"$U\",\"$P\",$AU" >/dev/null || fail "The modem refused that APN"
+    if data_allowed; then ql_manager_cli data_call down 1 v4 >/dev/null 2>&1; sleep 1; ql_manager_cli data_call up 1 v4 >/dev/null 2>&1; fi
+    reply '{"ok":true}' ;;
+limit)
+    L=$(param bytes); R=$(param reset_day)
+    printf '%s' "$L" | grep -Eq '^[0-9]{1,15}$' || fail "Bad limit"
+    printf '%s' "$R" | grep -Eq '^([1-9]|1[0-9]|2[0-8])$' || fail "Reset day must be 1 to 28"
+    setconf limit "$L"; setconf reset_day "$R"; apply_data; reply '{"ok":true}' ;;
+usage_reset)
+    touch "$RUN/usage_reset"; reply '{"ok":true}' ;;
+password)
+    P=$(param password)
+    if [ -z "$P" ]; then : > "$CONF/httpd.conf"
+    else
+        printf '%s' "$P" | grep -Eq '^[^:]{6,64}$' || fail "Use 6 to 64 characters, without a colon"
+        printf '/:admin:%s\n' "$(httpd -m "$P")" > "$CONF/httpd.conf"
+    fi
+    kill -HUP "$(cat "$RUN/httpd.pid")" 2>/dev/null
+    reply '{"ok":true}' ;;
+usbmode)
+    V=$(param mode); case "$V" in ecm|rndis) ;; *) fail "Unknown mode" ;; esac
+    ql_manager_cli usb net 0 "$V" >/dev/null 2>&1 || fail "The modem refused that mode"
+    ql_manager_cli usb config_save 0 >/dev/null 2>&1
+    (sleep 2; reboot) >/dev/null 2>&1 &
+    reply '{"ok":true}' ;;
+reboot)
+    (sleep 2; reboot) >/dev/null 2>&1 &
+    reply '{"ok":true}' ;;
+*) fail "Unknown action" ;;
+esac
