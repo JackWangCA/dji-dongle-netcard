@@ -76,6 +76,17 @@ restart_dnsmasq() {
     start_dnsmasq
 }
 
+# The modem can hold a data connection that ql_manager doesn't track (seen:
+# PDP 1 active on rmnet_data0 while ql_manager said Disconnected), so judge
+# by the interface's address.
+wan_ip() { ip -4 addr show rmnet_data0 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -n1; }
+hang_up() {
+    ql_manager_cli data_call down 1 v4 >/dev/null 2>&1
+    sleep 2
+    [ -n "$(wan_ip)" ] && at "AT+CGACT=0,1" >/dev/null 2>&1
+    return 0
+}
+
 apply_data() {
     if data_allowed; then
         if [ -e "$RUN/blocked" ]; then
@@ -87,9 +98,44 @@ apply_data() {
     else
         if [ ! -e "$RUN/blocked" ]; then
             touch "$RUN/blocked"
-            ql_manager_cli data_call down 1 v4 >/dev/null 2>&1
+            hang_up
             lan_route off
         fi
         block_forwarding
     fi
+}
+
+# Status light. The DJI dongle's light is driven by quectel_daemon: a DJI thread
+# on GPIO 1015 (paused while /tmp/factory_led_test exists) and the modem's
+# network light on GPIO 1018. Pins are active-low (0 = lit). "Off" pauses the
+# thread, sets 1015 high and un-exports 1018 so the daemon can't drive it.
+# "On" undoes that; the full stock pattern returns at the next restart.
+G=/sys/class/gpio
+led_apply() {
+    if [ "$(conf led on)" = off ]; then
+        [ -e /tmp/factory_led_test ] || touch /tmp/factory_led_test
+        [ "$(cat $G/gpio1015/value 2>/dev/null)" = 1 ] || echo 1 > $G/gpio1015/value 2>/dev/null
+        [ -d $G/gpio1018 ] && echo 1018 > $G/unexport 2>/dev/null
+    else
+        [ -e /tmp/factory_led_test ] && rm -f /tmp/factory_led_test
+        if [ ! -d $G/gpio1018 ]; then
+            echo 1018 > $G/export 2>/dev/null; echo out > $G/gpio1018/direction 2>/dev/null; echo 1 > $G/gpio1018/value 2>/dev/null
+        fi
+    fi
+    return 0
+}
+
+# Bring the data call up just for an eSIM download, even if mobile data is off.
+# Forwarding to the plugged-in device stays blocked. Prints "temp" if it had
+# to connect (so the caller hangs up afterwards).
+data_up_for_download() {
+    [ -n "$(wan_ip)" ] && return 0
+    ql_manager_cli data_call up 1 v4 >/dev/null 2>&1
+    i=0
+    while [ $i -lt 40 ]; do
+        sleep 1; i=$((i + 1))
+        [ -n "$(wan_ip)" ] && { echo temp; return 0; }
+    done
+    data_allowed || hang_up
+    return 1
 }

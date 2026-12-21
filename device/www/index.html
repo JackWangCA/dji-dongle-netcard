@@ -122,7 +122,8 @@ label.lab { display: block; font-size: 14.5px; font-weight: 600; color: var(--bo
 .busy { display: flex; gap: 12px; align-items: center; color: var(--body); margin-top: 16px; }
 .spin { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.relay { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: var(--sunk); }
+.relay { margin-top: 16px; padding: 14px 16px 6px; border-radius: 12px; background: var(--sunk); }
+.relay .radio:last-of-type { border-bottom: 0; }
 .relay a { color: var(--accent); font-weight: 600; }
 .err { color: var(--bad); margin-top: 12px; overflow-wrap: anywhere; }
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); background: var(--ink); color: var(--bg);
@@ -410,20 +411,25 @@ function addEsim() {
     const done = () => { document.removeEventListener("paste", onPaste); close(); };
     box.parentElement.addEventListener("click", e => { if (e.target === box.parentElement) document.removeEventListener("paste", onPaste); });
 
-    // Downloads need internet: the dongle's own data, or this computer's through relay.py.
+    // Downloads need internet: this computer's (through relay.py) or the dongle's mobile data.
     const relayBox = h("div", { class: "relay" });
+    let via = null, relayOn = false;
     async function checkRelay() {
-      let on = false;
-      try { on = (await api({ a: "relay" })).relay; } catch {}
+      try { relayOn = (await api({ a: "relay" })).relay; } catch { relayOn = false; }
       const dataUp = S && S.data.state === "Connected";
-      relayBox.replaceChildren(on
-        ? h("p", { class: "note", style: "margin:0" }, "Downloading through this computer's internet. Keep the relay open until it finishes.")
-        : h("div", {},
-            h("p", { class: "note", style: "margin:0" }, (dataUp ? "Downloading uses the dongle's mobile data. " : "The dongle has no data connection right now. ") +
-              "To use this computer's internet instead, save ", h("a", { href: "relay.py", download: "relay.py" }, "relay.py"),
-              " and run it in Terminal with python3 relay.py, then check again."),
-            h("button", { class: "btn", style: "margin-top:10px", onclick: checkRelay }, "Check again")));
-      return on;
+      if (via === null) via = relayOn || !dataUp ? "computer" : "dongle";
+      const opt = (key, title, detail) => h("label", { class: "radio" },
+        h("input", { type: "radio", name: "via", value: key, checked: via === key, onchange: () => { via = key; } }),
+        h("span", {}, h("b", {}, title), h("small", {}, detail)));
+      relayBox.replaceChildren(h("label", { class: "lab" }, "Download using"),
+        opt("computer", "This computer's internet", relayOn
+          ? "The relay is running. No mobile data is used."
+          : h("span", {}, "Save ", h("a", { href: "relay.py", download: "relay.py" }, "relay.py"), " and run python3 relay.py in Terminal, then check again.")),
+        opt("dongle", "The dongle's mobile data", dataUp
+          ? "Uses well under 1 MB of mobile data."
+          : "Connects just for the download (well under 1 MB) if the profile in use has a working plan, then hangs up."),
+        relayOn ? null : h("button", { class: "btn", style: "margin-top:10px", onclick: checkRelay }, "Check again"));
+      return relayOn;
     }
     checkRelay();
 
@@ -438,7 +444,7 @@ function addEsim() {
       h("div", { class: "btn-row" }, h("button", { class: "btn primary", onclick: async () => {
         const c = code.value.trim();
         if (!c) return code.focus();
-        await withBusy(box, "Downloading from the carrier. This can take a minute.", () => api({ a: "download", code: c, confirm: conf.value.trim() }, true))
+        await withBusy(box, "Downloading from the carrier. This can take a minute.", () => api({ a: "download", code: c, confirm: conf.value.trim(), via: via || "computer" }, true))
           .then(() => { done(); toast("eSIM added. Tap it to start using it."); loadProfiles(); api({ a: "notify" }, true).catch(() => {}); })
           .catch(() => checkRelay());
       } }, "Download"), h("button", { class: "btn", onclick: done }, "Cancel")));
@@ -463,6 +469,9 @@ function renderSettings(v) {
     toggle("Mobile data", "Off stops all traffic to this device. The page keeps working.", s.data.switch === "on", (on, el) => setData(on, el)),
     toggle("Roaming", "Most travel eSIMs need this on.", s.roaming !== "1", async (on, el) => {
       try { await api({ a: "roaming", on: on ? "on" : "off" }, true); toast(on ? "Roaming allowed" : "Roaming off"); } catch (e) { toast(e.message); el.checked = !on; }
+    }),
+    toggle("Status light", "The light on the dongle. Off keeps it dark, even after a restart.", s.led !== "off", async (on, el) => {
+      try { await api({ a: "led", on: on ? "on" : "off" }, true); toast(on ? "Light on" : "Light off"); } catch (e) { toast(e.message); el.checked = !on; }
     })));
 
   // Data limit

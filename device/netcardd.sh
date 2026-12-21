@@ -52,6 +52,7 @@ while :; do
     printf '%s\n%s\n' "$used" "$period" > "$RUN/usage.live"
 
     apply_data
+    led_apply
 
     # After the USB connection wakes from sleep, some computers (seen on a Mac)
     # leave the dongle's network adapter marked inactive until the link is

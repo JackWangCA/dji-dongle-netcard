@@ -58,6 +58,7 @@ status() {
     csq=$(pick '+CSQ: ' | cut -d, -f1)
     info=$(ql_manager_cli data_call info 1 v4 2>/dev/null)
     dstate=$(echo "$info" | sed -n 's/^Data call state: *//p'); ip=$(echo "$info" | sed -n 's/^IP address: *//p')
+    w=$(wan_ip); [ -n "$w" ] && { dstate=Connected; ip=$w; }
     dns=$(echo "$info" | sed -n 's/^Primary DNS address: *//p')
     live=$RUN/usage.live; [ -s "$live" ] || live=$STATE/usage
     used=$(sed -n 1p "$live" 2>/dev/null); period=$(sed -n 2p "$live" 2>/dev/null)
@@ -71,7 +72,7 @@ status() {
 \"data\":{\"switch\":$(js "$(conf data off)"),\"blocked\":$blocked,\"state\":$(js "$dstate"),\"ip\":$(js "$ip"),\"dns\":$(js "$dns"),\"clients\":${clients:-0}},
 \"usage\":{\"used\":${used:-0},\"period\":$(js "$period"),\"limit\":$(conf limit 0),\"reset_day\":$(conf reset_day 1)},
 \"apn\":{\"type\":$(js "$apn_type"),\"name\":$(js "$apn"),\"user\":$(js "$apn_user"),\"auth\":$(js "$apn_auth")},
-\"roaming\":$(js "$roam"),\"usbnet\":$(js "$usbnet"),\"password\":$pw,\"time\":$(js "$(date '+%Y-%m-%d %H:%M')")}"
+\"roaming\":$(js "$roam"),\"led\":$(js "$(conf led on)"),\"usbnet\":$(js "$usbnet"),\"password\":$pw,\"time\":$(js "$(date '+%Y-%m-%d %H:%M')")}"
 }
 
 case "$A" in
@@ -114,11 +115,26 @@ download)
         set -- -s "$S"; [ -n "$M" ] && set -- "$@" -m "$M"
     fi
     if [ -n "$K" ]; then printf '%s' "$K" | grep -Eq '^[A-Za-z0-9]{1,32}$' || fail "Bad confirmation code"; set -- "$@" -c "$K"; fi
-    use_relay
-    lpac_reply profile download "$@" ;;
+    VIA=$(param via)
+    temp=""
+    if [ "$VIA" = dongle ]; then
+        temp=$(data_up_for_download) || fail "The dongle couldn't connect. The profile in use needs to be on a network with a working plan."
+    else
+        use_relay || fail "The relay isn't running on this computer. Start it with python3 relay.py, or choose the dongle's mobile data."
+    fi
+    out=$(lpac profile download "$@" | tail -n1)
+    [ "$temp" = temp ] && ! data_allowed && hang_up
+    case "$out" in
+        *'"code":0'*) reply "{\"ok\":true,\"lpac\":$out}" ;;
+        '') fail "$(tail -c 300 "$RUN/lpac.err" | grep -v WARNING | tail -n2)" ;;
+        *) reply "{\"ok\":false,\"lpac\":$out}" ;;
+    esac ;;
 notify)
     use_relay
     lpac_reply notification process -a -r ;;
+led)
+    V=$(param on); [ "$V" = on ] || V=off
+    setconf led "$V"; led_apply; reply '{"ok":true}' ;;
 data)
     V=$(param on); [ "$V" = on ] || V=off
     setconf data "$V"; apply_data; reply '{"ok":true}' ;;
