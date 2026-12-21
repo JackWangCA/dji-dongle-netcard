@@ -278,11 +278,22 @@ function renderStatus(v) {
     kv("USB mode", { "1": "ECM", "3": "RNDIS", "2": "MBIM", "0": "QMI" }[s.usbnet] || "Unknown")));
 }
 
+// The card reports free storage, not a slot count, so estimate room left from a
+// typical profile size (most are 30-60 KB).
+const TYPICAL_PROFILE = 45 * 1024;
+function capacity() {
+  const n = P.length, word = n === 1 ? "eSIM" : "eSIMs";
+  const free = chip?.EUICCInfo2?.extCardResource?.freeNonVolatileMemory;
+  if (free == null) return `${n} ${word}`;
+  const more = Math.floor(free / TYPICAL_PROFILE);
+  return `${n} ${word} · ${more ? `room for about ${more} more` : "the card is full"}`;
+}
+
 function renderEsims(v) {
   const active = P && P.find(p => p.profileState === "enabled");
   v.append(h("section", { class: "verdict" },
     h("h2", {}, active ? (active.profileNickname || active.serviceProviderName || active.profileName) : (P ? "No profile in use" : "Reading the eSIM…")),
-    h("p", {}, active ? "This profile is in use. Tap another one to switch." : P ? "Pick a profile below to start using it." : "This takes a few seconds."),
+    h("p", {}, P ? capacity() : "This takes a few seconds."),
     h("div", { class: "btn-row", style: "margin-top:14px" }, h("button", { class: "btn primary", onclick: addEsim }, "Add eSIM"))));
   if (!P) return;
   if (!P.length) { v.append(h("p", { class: "empty" }, "There are no profiles on this eSIM yet.")); return; }
@@ -319,7 +330,7 @@ function profileSheet(p) {
     stack.append(h("button", { class: "btn danger", disabled: on, onclick: async () => {
       close();
       if (!await confirmSheet("Delete " + name + "?", "The profile is erased from the eSIM. Most carriers won't let you download the same one again, so you may need a new code from them.", "Delete", true)) return;
-      try { await api({ a: "delete", iccid: p.iccid }, true); toast(name + " deleted"); loadProfiles(); } catch (e) { toast(e.message); }
+      try { await api({ a: "delete", iccid: p.iccid }, true); toast(name + " deleted"); await loadProfiles(); loadChip(); } catch (e) { toast(e.message); }
     } }, on ? "Delete (turn it off first)" : "Delete"));
     stack.append(h("button", { class: "btn", onclick: close }, "Close"));
     box.append(stack);
@@ -468,7 +479,7 @@ function addEsim() {
         const c = code.value.trim();
         if (!c) return code.focus();
         await withBusy(box, "Downloading from the carrier. This can take a minute.", () => api({ a: "download", code: c, confirm: conf.value.trim(), via: via || "computer" }, true))
-          .then(() => { done(); toast("eSIM added. Tap it to start using it."); loadProfiles(); api({ a: "notify" }, true).catch(() => {}); })
+          .then(() => { done(); toast("eSIM added. Tap it to start using it."); loadProfiles().then(loadChip); api({ a: "notify" }, true).catch(() => {}); })
           .catch(() => checkRelay());
       } }, "Download"), h("button", { class: "btn", onclick: done }, "Cancel")));
   });
