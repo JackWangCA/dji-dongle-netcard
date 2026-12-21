@@ -102,6 +102,7 @@ hangs ADB until the dongle is replugged.
 
 ## Licenses
 
+- Everything not listed below is **MIT** (`LICENSE`).
 - `lpac/` is derived from lpac's driver code and is **AGPL-3.0-only**, like lpac's
   drivers and applets. A built `out/lpac` includes lpac (AGPL-3.0 / LGPL-2.1) and
   cJSON (MIT).
