@@ -24,6 +24,16 @@ lpac_reply() {
     esac
 }
 
+# If the computer viewing this page runs tools/relay.py, send eSIM traffic
+# through its internet connection instead of mobile data.
+use_relay() {
+    case "$REMOTE_ADDR" in 192.168.225.[0-9]|192.168.225.[0-9][0-9]|192.168.225.[0-9][0-9][0-9]) ;; *) return 1 ;; esac
+    [ "$REMOTE_ADDR" = 192.168.225.1 ] && return 1
+    r=$(curl -s -m 3 "http://$REMOTE_ADDR:8118/netcard-relay" 2>/dev/null)
+    [ "$r" = netcard-relay ] || return 1
+    export LPAC_HTTP_CURL_PROXY="http://$REMOTE_ADDR:8118"
+}
+
 need_iccid() { ICCID=$(param iccid); printf '%s' "$ICCID" | grep -Eq '^[0-9]{18,20}F?$' || fail "Bad ICCID"; }
 
 status() {
@@ -66,6 +76,7 @@ status() {
 
 case "$A" in
 status) status ;;
+relay) if use_relay; then reply '{"ok":true,"relay":true}'; else reply '{"ok":true,"relay":false}'; fi ;;
 profiles) lpac_reply profile list ;;
 chip) lpac_reply chip info ;;
 esac
@@ -103,8 +114,10 @@ download)
         set -- -s "$S"; [ -n "$M" ] && set -- "$@" -m "$M"
     fi
     if [ -n "$K" ]; then printf '%s' "$K" | grep -Eq '^[A-Za-z0-9]{1,32}$' || fail "Bad confirmation code"; set -- "$@" -c "$K"; fi
+    use_relay
     lpac_reply profile download "$@" ;;
 notify)
+    use_relay
     lpac_reply notification process -a -r ;;
 data)
     V=$(param on); [ "$V" = on ] || V=off

@@ -17,8 +17,11 @@
 #include <unistd.h>
 
 #define CURL_BIN_ENV ENV_HTTP_DRIVER "_CURL"
+// Optional HTTP proxy (e.g. the relay on the computer the dongle is plugged into).
+#define CURL_PROXY_ENV ENV_HTTP_DRIVER "_CURL_PROXY"
 
 static const char *curl_bin = "/usr/bin/curl";
+static const char *curl_proxy = NULL;
 
 static int read_file(const char *path, uint8_t **buf, uint32_t *len) {
     FILE *f = fopen(path, "rb");
@@ -56,7 +59,8 @@ static int transmit(struct euicc_ctx *ctx, const char *url, uint32_t *rcode, uin
     argv[n++] = "-sS"; argv[n++] = "-k"; argv[n++] = "--max-time"; argv[n++] = "120";
     argv[n++] = "-o"; argv[n++] = out;
     argv[n++] = "-w"; argv[n++] = "%{http_code}";
-    for (int i = 0; h && h[i] && n < 56; i++) { argv[n++] = "-H"; argv[n++] = h[i]; }
+    if (curl_proxy) { argv[n++] = "--proxy"; argv[n++] = curl_proxy; }
+    for (int i = 0; h && h[i] && n < 54; i++) { argv[n++] = "-H"; argv[n++] = h[i]; }
     if (tx) { argv[n++] = "--data-binary"; argv[n++] = data_arg; }
     argv[n++] = "--"; argv[n++] = url; argv[n] = NULL;
 
@@ -93,6 +97,8 @@ static int init(struct euicc_http_interface *ifs) {
     memset(ifs, 0, sizeof *ifs);
     const char *b = getenv(CURL_BIN_ENV);
     if (b && *b) curl_bin = b;
+    const char *px = getenv(CURL_PROXY_ENV);
+    curl_proxy = (px && *px) ? px : NULL;
     if (access(curl_bin, X_OK) != 0) { fprintf(stderr, "curl not found at %s\n", curl_bin); return -1; }
     ifs->transmit = transmit;
     return 0;

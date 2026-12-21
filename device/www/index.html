@@ -122,6 +122,8 @@ label.lab { display: block; font-size: 14.5px; font-weight: 600; color: var(--bo
 .busy { display: flex; gap: 12px; align-items: center; color: var(--body); margin-top: 16px; }
 .spin { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.relay { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: var(--sunk); }
+.relay a { color: var(--accent); font-weight: 600; }
 .err { color: var(--bad); margin-top: 12px; overflow-wrap: anywhere; }
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); background: var(--ink); color: var(--bg);
          padding: 11px 18px; border-radius: 12px; font-size: 15.5px; z-index: 60; max-width: calc(100% - 40px); }
@@ -408,6 +410,23 @@ function addEsim() {
     const done = () => { document.removeEventListener("paste", onPaste); close(); };
     box.parentElement.addEventListener("click", e => { if (e.target === box.parentElement) document.removeEventListener("paste", onPaste); });
 
+    // Downloads need internet: the dongle's own data, or this computer's through relay.py.
+    const relayBox = h("div", { class: "relay" });
+    async function checkRelay() {
+      let on = false;
+      try { on = (await api({ a: "relay" })).relay; } catch {}
+      const dataUp = S && S.data.state === "Connected";
+      relayBox.replaceChildren(on
+        ? h("p", { class: "note", style: "margin:0" }, "Downloading through this computer's internet. Keep the relay open until it finishes.")
+        : h("div", {},
+            h("p", { class: "note", style: "margin:0" }, (dataUp ? "Downloading uses the dongle's mobile data. " : "The dongle has no data connection right now. ") +
+              "To use this computer's internet instead, save ", h("a", { href: "relay.py", download: "relay.py" }, "relay.py"),
+              " and run it in Terminal with python3 relay.py, then check again."),
+            h("button", { class: "btn", style: "margin-top:10px", onclick: checkRelay }, "Check again")));
+      return on;
+    }
+    checkRelay();
+
     const touch = matchMedia("(pointer: coarse)").matches;
     box.append(h("h3", {}, "Add eSIM"),
       h("p", {}, touch ? "Take a photo of your carrier's QR code, or pick a screenshot of it." : "Choose a picture of your carrier's QR code, or paste or drop a screenshot here."),
@@ -415,12 +434,13 @@ function addEsim() {
       h("div", { class: "form", style: "margin-top:18px" }, found,
         h("div", {}, h("label", { class: "lab" }, "Activation code"), code),
         h("div", {}, h("label", { class: "lab" }, "Confirmation code"), conf)),
-      h("p", { class: "note", style: "margin:12px 0 0" }, "Or type the code instead: it starts with LPA:1$. Downloading uses the data connection of the profile in use, so that one needs a working plan."),
+      h("p", { class: "note", style: "margin:12px 0 0" }, "Or type the code instead: it starts with LPA:1$."), relayBox,
       h("div", { class: "btn-row" }, h("button", { class: "btn primary", onclick: async () => {
         const c = code.value.trim();
         if (!c) return code.focus();
         await withBusy(box, "Downloading from the carrier. This can take a minute.", () => api({ a: "download", code: c, confirm: conf.value.trim() }, true))
-          .then(() => { done(); toast("eSIM added. Tap it to start using it."); loadProfiles(); api({ a: "notify" }, true).catch(() => {}); }).catch(() => {});
+          .then(() => { done(); toast("eSIM added. Tap it to start using it."); loadProfiles(); api({ a: "notify" }, true).catch(() => {}); })
+          .catch(() => checkRelay());
       } }, "Download"), h("button", { class: "btn", onclick: done }, "Cancel")));
   });
 }

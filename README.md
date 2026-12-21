@@ -88,7 +88,10 @@ hangs ADB until the dongle is replugged.
 
 ## Limits and caveats
 
-- **Downloading a profile needs data:** it goes over the profile currently in use.
+- **Downloading a profile needs internet.** It uses the dongle's mobile data or, with
+  no working plan, the computer's: run `python3 tools/relay.py` (also downloadable from
+  the page as `relay.py`) while you press Download. The relay listens only on the USB
+  link, accepts only the dongle, and passes only HTTPS; the page finds it automatically.
 - **The data count** comes from the modem and can differ a little from your
   carrier's. It's saved every 2 minutes, so a sudden unplug can lose up to 2 minutes
   of counting.
