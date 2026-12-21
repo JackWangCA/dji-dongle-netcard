@@ -89,9 +89,14 @@ hangs ADB until the dongle is replugged.
 ## Limits and caveats
 
 - **Downloading a profile needs internet.** It uses the dongle's mobile data or, with
-  no working plan, the computer's: run `python3 tools/relay.py` (also downloadable from
-  the page as `relay.py`) while you press Download. The relay listens only on the USB
-  link, accepts only the dongle, and passes only HTTPS; the page finds it automatically.
+  no working plan, the computer's: open the relay app while you press Download. The
+  page links to the right one for your computer from the
+  [latest release](https://github.com/JackWangCA/dji-dongle-netcard/releases/latest)
+  (Mac, Windows, Linux; `tools/relay.py` does the same with Python). The relay listens
+  only on the USB link, accepts only the dongle, and passes only HTTPS; the page finds
+  it automatically. The apps aren't signed: on a Mac right-click and choose Open the
+  first time; on Windows choose More info, then Run anyway. Build them with
+  `./build_relay.sh`.
 - **The data count** comes from the modem and can differ a little from your
   carrier's. It's saved every 2 minutes, so a sudden unplug can lose up to 2 minutes
   of counting.

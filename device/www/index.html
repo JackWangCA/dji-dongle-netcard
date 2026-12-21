@@ -125,6 +125,8 @@ label.lab { display: block; font-size: 14.5px; font-weight: 600; color: var(--bo
 .relay { margin-top: 16px; padding: 14px 16px 6px; border-radius: 12px; background: var(--sunk); }
 .relay .radio:last-of-type { border-bottom: 0; }
 .relay a { color: var(--accent); font-weight: 600; }
+.relay .other-dl { display: inline-block; margin-top: 6px; font-size: 13px; }
+.relay .other-dl a { font-weight: 500; }
 .err { color: var(--bad); margin-top: 12px; overflow-wrap: anywhere; }
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); background: var(--ink); color: var(--bg);
          padding: 11px 18px; border-radius: 12px; font-size: 15.5px; z-index: 60; max-width: calc(100% - 40px); }
@@ -414,6 +416,27 @@ function addEsim() {
     // Downloads need internet: this computer's (through relay.py) or the dongle's mobile data.
     const relayBox = h("div", { class: "relay" });
     let via = null, relayOn = false;
+    // The relay app, from this project's latest GitHub release (needs this computer's internet).
+    const REL = "https://github.com/JackWangCA/dji-dongle-netcard/releases/latest/download/";
+    const RELAYS = {
+      mac: ["Mac", "netcard-relay-mac.zip", "Open the zip, then right-click netcard-relay and choose Open. If your Mac still blocks it, go to System Settings, Privacy & Security, and choose Open Anyway."],
+      win: ["Windows", "netcard-relay-windows-x64.exe", "Run it. If Windows says it protected your PC, choose More info, then Run anyway."],
+      winarm: ["Windows on Arm", "netcard-relay-windows-arm64.exe", "Run it. If Windows says it protected your PC, choose More info, then Run anyway."],
+      linux: ["Linux", "netcard-relay-linux-x64.tar.gz", "Extract it and run ./netcard-relay in a terminal."],
+      linuxarm: ["Linux on Arm", "netcard-relay-linux-arm64.tar.gz", "Extract it and run ./netcard-relay in a terminal."],
+    };
+    const ua = navigator.userAgent;
+    const myOS = /Mac OS X|Macintosh/.test(ua) && !/iPhone|iPad/.test(ua) ? "mac" : /Windows/.test(ua) ? (/ARM64|aarch64/i.test(ua) ? "winarm" : "win")
+      : /Linux/.test(ua) && !/Android/.test(ua) ? (/aarch64|arm/i.test(ua) ? "linuxarm" : "linux") : null;
+    function relayHelp() {
+      const mine = myOS && RELAYS[myOS];
+      const others = Object.keys(RELAYS).filter(k => k !== myOS).map(k => h("a", { href: REL + RELAYS[k][1] }, RELAYS[k][0]));
+      return h("span", {},
+        mine ? h("span", {}, h("a", { href: REL + mine[1] }, "Download the relay for " + mine[0]), ". " + mine[2] + " Then check again.")
+             : "This needs a computer: a phone can't run the relay.",
+        h("br"), h("span", { class: "other-dl" }, "Other systems: ", ...others.flatMap((a, i) => i ? [", ", a] : [a]), ", or ",
+          h("a", { href: "relay.py", download: "relay.py" }, "the Python script"), "."));
+    }
     async function checkRelay() {
       try { relayOn = (await api({ a: "relay" })).relay; } catch { relayOn = false; }
       const dataUp = S && S.data.state === "Connected";
@@ -424,7 +447,7 @@ function addEsim() {
       relayBox.replaceChildren(h("label", { class: "lab" }, "Download using"),
         opt("computer", "This computer's internet", relayOn
           ? "The relay is running. No mobile data is used."
-          : h("span", {}, "Save ", h("a", { href: "relay.py", download: "relay.py" }, "relay.py"), " and run python3 relay.py in Terminal, then check again.")),
+          : relayHelp()),
         opt("dongle", "The dongle's mobile data", dataUp
           ? "Uses well under 1 MB of mobile data."
           : "Connects just for the download (well under 1 MB) if the profile in use has a working plan, then hangs up."),
